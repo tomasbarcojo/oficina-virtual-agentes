@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Launch an independent Claude Code session for the project office in Auto mode."""
+import os
+from pathlib import Path
+import shutil
+import sys
+
+
+def main():
+    wrapper = Path(__file__).resolve()
+    paths = [entry for entry in os.get_exec_path() if Path(entry).resolve() != wrapper.parent]
+    paths.extend([str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"])
+    binary = os.environ.get("OFFICE_CLAUDE_BIN") or shutil.which("claude", path=os.pathsep.join(paths))
+    if not binary or Path(binary).resolve() == wrapper:
+        sys.exit("La oficina no encontró el ejecutable de Claude Code.")
+
+    args = sys.argv[1:]
+    if args and args[0] in {"agents", "attach", "auth", "auto-mode", "daemon", "doctor", "gateway", "help", "import", "install",
+                            "logs", "mcp", "mod", "plugin", "plugins", "purge", "respawn", "rm", "setup-token", "stop",
+                            "kill", "update", "upgrade", "--help", "-h", "--version", "-v"}:
+        os.execv(binary, [binary, *args])
+
+    has_mode = False
+    options = iter(args)
+    for option in options:
+        if option == "--":
+            break
+        if option == "--dangerously-skip-permissions":
+            sys.exit("Las sesiones de la oficina deben arrancar en Auto mode.")
+        if option == "--permission-mode" or option.startswith("--permission-mode="):
+            mode = option.partition("=")[2] if "=" in option else next(options, "")
+            if mode != "auto":
+                sys.exit("Las sesiones de la oficina deben arrancar en Auto mode.")
+            has_mode = True
+
+    os.environ["OFFICE_CLAUDE_BIN"] = binary
+    os.environ["PATH"] = os.pathsep.join([str(wrapper.parent), *paths])
+    flags = [] if has_mode else ["--permission-mode", "auto"]
+    os.execv(binary, [binary, *flags, *args])
+
+
+if __name__ == "__main__":
+    main()

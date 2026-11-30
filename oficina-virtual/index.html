@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <title>Oficina virtual de Claude Code</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+  <link rel="stylesheet" href="/office.css">
+  <script src="/vendor/markdown-it.min.js" defer></script>
+  <script src="/office-map.js" defer></script>
+  <script src="/office.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>Oficina virtual</h1>
+    </div>
+    <div class="connection"><button id="open-tmux-guide" class="secondary" type="button">Guía tmux</button><span id="connection" role="status">Conectando</span><button id="refresh" class="icon-button" type="button" aria-label="Actualizar" title="Actualizar">↻</button></div>
+  </header>
+  <main>
+    <section class="dispatch-panel" aria-labelledby="dispatch-title">
+      <div><h2 id="dispatch-title">Escritorio del PM</h2><p id="dispatch-description">Conectando con Claude Code.</p>
+        <button class="secondary" id="copy-pm" type="button" hidden>Copiar comando del PM</button>
+        <p id="copy-pm-feedback" class="send-feedback" role="status"></p>
+      </div>
+      <button class="primary" id="start-leader" type="button" hidden>Iniciar orquestador</button>
+      <form id="task-form" novalidate hidden>
+        <label class="screen-reader" for="task-message">Nuevo encargo</label>
+        <button class="secondary attach-trigger" id="task-attach" type="button">Adjuntar</button>
+        <input id="task-files" type="file" multiple hidden>
+        <textarea id="task-message" rows="1" maxlength="12000" placeholder="Escribí una tarea…" required></textarea>
+        <button class="primary" type="submit" aria-label="Enviar tarea al PM">Enviar</button>
+        <ul class="attachment-list" id="task-attachments" aria-label="Archivos de la tarea" hidden></ul>
+        <button class="secondary" id="task-suggestion" type="submit" hidden>Es una sugerencia. Enviar tarea</button>
+      </form>
+      <p id="task-feedback" class="send-feedback" role="status"></p>
+    </section>
+    <div class="layout">
+      <div class="office-sidebar">
+      <section class="inbox live-activity" id="live-activity" aria-labelledby="live-title" hidden>
+        <header><div class="inbox-icon" aria-hidden="true">◉</div><h2 id="live-title">Actividad en vivo</h2><span id="live-count" class="badge"></span></header>
+        <ul id="live-items"></ul>
+      </section>
+      <section class="todo-panel" aria-labelledby="todo-title">
+        <header><div class="inbox-icon" aria-hidden="true">☷</div><h2 id="todo-title">TO-DO del PM</h2><span id="todo-badge" class="badge" aria-label="Pendientes">0</span></header>
+        <p id="todo-status" role="status" class="send-feedback"></p>
+        <div id="todo-list"></div>
+        <div id="todo-notice" hidden>
+          <button id="todo-notify" class="secondary" type="button" aria-describedby="todo-notice-help" disabled>Avisar al PM</button>
+          <button id="todo-notify-suggestion" class="secondary" type="button" hidden>Reemplazar sugerencia y avisar</button>
+          <p id="todo-notice-help"></p>
+        </div>
+        <details id="todo-resolved" hidden>
+          <summary>Respondidas <span id="todo-answered-count"></span></summary>
+          <div id="todo-answered"></div>
+        </details>
+      </section>
+      <aside class="inbox" aria-labelledby="inbox-title">
+        <header><div class="inbox-icon" aria-hidden="true">✦</div><h2 id="inbox-title">Te necesitan</h2><span id="badge" class="badge">0</span></header>
+        <div id="inbox"></div>
+      </aside>
+      </div>
+      <div class="floor">
+        <div class="floor-header">
+          <h2>Plano de trabajo</h2>
+          <div class="floor-tools">
+            <div class="filters" role="group" aria-label="Filtrar puestos">
+              <button type="button" data-filter="all" aria-pressed="true">Todos</button>
+              <button type="button" data-filter="working" aria-pressed="false"><i class="dot working" aria-hidden="true"></i><span id="working-count">0</span> trabajando</button>
+              <button type="button" data-filter="waiting" aria-pressed="false"><i class="dot waiting" aria-hidden="true"></i><span id="waiting-count">0</span> para decidir</button>
+              <button type="button" data-filter="idle" aria-pressed="false"><i class="dot idle" aria-hidden="true"></i><span id="idle-count">0</span> en pausa</button>
+              <button type="button" data-filter="closed" aria-pressed="false">Cerradas</button>
+            </div>
+            <div class="map-zoom" role="group" aria-label="Zoom del plano">
+              <button type="button" id="map-zoom-out" aria-label="Alejar plano" title="Alejar plano">−</button>
+              <button type="button" id="map-zoom-reset" aria-label="Restablecer tamaño del plano" title="Restablecer tamaño">100 %</button>
+              <button type="button" id="map-zoom-in" aria-label="Acercar plano" title="Acercar plano">+</button>
+            </div>
+          </div>
+        </div>
+        <div id="workspace" tabindex="0" role="region" aria-label="Plano isométrico de la oficina" aria-describedby="map-help">
+          <div id="map-stage" class="map-stage"><canvas class="office-scene" aria-hidden="true"></canvas></div>
+        </div>
+        <footer class="map-footer">
+          <p id="map-help">Arrastrá para moverte, acercá con la rueda o la pinza y tocá un agente para abrir su chat.</p>
+          <p id="map-empty" hidden>Sin sesiones para este filtro.</p>
+          <label class="screen-reader" for="map-locate">Ir a una sesión</label>
+          <select id="map-locate"><option value="">Ir a una sesión…</option></select>
+        </footer>
+      </div>
+    </div>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-name">
+    <div class="dialog-inner">
+      <header class="dialog-header">
+        <div class="detail-bar">
+          <h2 id="detail-name"></h2>
+          <p class="dialog-role"><span id="detail-role"></span><span id="detail-clock" class="work-clock" hidden></span></p>
+          <p id="detail-runtime" class="detail-runtime" hidden><strong id="detail-model"></strong> · <strong id="detail-effort"></strong></p>
+          <button id="copy" class="secondary" type="button" aria-label="Copiar comando de terminal" hidden>Copiar comando</button>
+          <button id="close" type="button" class="icon-button close" aria-label="Cerrar" autofocus>×</button>
+        </div>
+        <div class="detail-menus">
+          <details id="detail-delegations" name="detail-menu" hidden>
+            <summary id="detail-delegations-label">Delegaciones</summary>
+            <ol id="delegation-list" class="delegation-list detail-panel"></ol>
+          </details>
+          <details id="session-controls" name="detail-menu" hidden>
+            <summary>Gestionar sesión</summary>
+            <div class="session-actions detail-panel">
+              <button class="secondary" type="button" data-session-action="close">Cerrar sesión</button>
+              <button class="secondary" type="button" data-session-action="force">Forzar cierre</button>
+              <button class="secondary" type="button" data-session-action="delete">Eliminar sesión</button>
+              <button class="secondary" type="button" data-session-action="dismiss">Quitar de la oficina</button>
+            </div>
+          </details>
+          <details id="detail-progress" name="detail-menu" hidden>
+            <summary id="detail-progress-label">Actividad de la sesión</summary>
+            <ul id="detail-progress-items" class="detail-panel"></ul>
+          </details>
+        </div>
+        <p id="copy-feedback" class="send-feedback" role="status"></p>
+        <p id="session-feedback" class="send-feedback" role="status"></p>
+      </header>
+      <div id="chat-scroll" class="chat-scroll" tabindex="0" aria-label="Conversación">
+        <div id="chat-older" class="chat-older" hidden>
+          <button id="load-older-chat" class="secondary" type="button">Cargar mensajes anteriores</button>
+          <p id="chat-older-status" class="send-feedback" role="status"></p>
+        </div>
+        <p class="detail-activity" id="detail-activity"></p>
+        <p class="detail-warning" id="detail-warning" hidden></p>
+        <details id="recent-activity" class="agent-detail" hidden><summary>Actividad reciente</summary><ul id="activity-list"></ul></details>
+        <ol id="chat-history" class="chat-history"></ol>
+        <p id="chat-busy" class="chat-busy" hidden><i class="dot working" aria-hidden="true"></i><span id="chat-busy-label" role="status"></span><span id="chat-busy-clock" class="work-clock"></span></p>
+        <p id="chat-empty" class="detail-activity" hidden>Esta sesión todavía no tiene mensajes para mostrar.</p>
+      <div class="question" id="detail-question" hidden><h3 id="question-label"></h3><div id="question-body" class="session-markdown"></div></div>
+      <p class="question-note" id="question-note" hidden>Si escribís abajo, tu mensaje reemplaza este diálogo: la oficina lo cierra (sin aprobar nada) y Claude recibe tu texto.</p>
+      <section id="permission-section" hidden aria-label="Permiso de Claude Code">
+        <button id="inspect-permission" class="secondary" type="button">Ver permiso activo</button>
+        <div class="question" id="permission-box" hidden>
+          <h3>Solicitud de permiso</h3><pre id="permission-text"></pre>
+          <div class="permission-actions"><button class="primary" id="allow-once" type="button">Permitir una vez</button>
+          <button class="secondary" id="deny-permission" type="button">Denegar</button></div>
+        </div>
+        <p id="permission-feedback" class="send-feedback" role="status"></p>
+      </section>
+      </div>
+      <footer class="dialog-footer">
+      <form id="reply-form" novalidate hidden>
+        <label for="reply-message" id="reply-label" class="screen-reader">Tu respuesta</label>
+        <button class="secondary attach-trigger" id="reply-attach" type="button">Adjuntar</button>
+        <input id="reply-files" type="file" multiple hidden>
+        <textarea id="reply-message" rows="1" maxlength="12000" aria-describedby="reply-help" placeholder="Escribí tu respuesta…" required></textarea>
+        <button id="send-reply" class="primary" type="submit">Enviar</button>
+        <ul class="attachment-list" id="reply-attachments" aria-label="Archivos del mensaje" hidden></ul>
+        <button class="secondary" id="reply-suggestion" type="submit" hidden>Es una sugerencia. Enviar mensaje</button>
+      </form>
+      <p id="reply-feedback" class="send-feedback" role="status"></p>
+      <div class="composer-meta">
+        <p class="session-location" id="detail-location"></p>
+        <small id="reply-help" class="composer-help">Enter envía · Mayús+Enter agrega una línea</small>
+      </div>
+      </footer>
+    </div>
+  </dialog>
+  <dialog id="tmux-guide" aria-labelledby="tmux-title">
+    <header class="dialog-header">
+      <button id="close-tmux-guide" type="button" class="icon-button close" aria-label="Cerrar guía" autofocus>×</button>
+      <h2 id="tmux-title">Guía de tmux</h2>
+    </header>
+    <div class="tmux-guide-body">
+      <p>Pegá el comando en Terminal. Para salir dejando la sesión abierta, presioná <kbd>Ctrl+B</kbd> y después <kbd>D</kbd>.</p>
+      <div id="tmux-commands" class="tmux-command-list"></div>
+      <div class="tmux-sessions-heading"><h3>Sesiones de la oficina</h3><button id="refresh-tmux" class="secondary" type="button">Actualizar lista</button></div>
+      <div id="tmux-sessions" class="tmux-command-list"></div>
+      <p id="tmux-status" class="send-feedback" role="status"></p>
+    </div>
+  </dialog>
+</body>
+</html>
