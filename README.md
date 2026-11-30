@@ -2,6 +2,14 @@
 
 Panel local para ver el trabajo de tus agentes en un plano interactivo. Cada oficina se vincula a una carpeta de proyecto. El repositorio incluye código, recursos de interfaz y pruebas con datos ficticios.
 
+## Vista de la oficina
+
+Capturas con un proyecto y sesiones de demostración.
+
+![Plano isométrico con los agentes, la actividad en vivo y las decisiones pendientes](docs/images/plano-de-trabajo.png)
+
+![Chat de una sesión con una consulta pendiente y el campo para responder](docs/images/chat-y-consulta.png)
+
 ## Abrir en macOS
 
 1. Cloná este repositorio y hacé doble clic en `start.command`.
